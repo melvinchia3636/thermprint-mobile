@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, TextInput, View } from "react-native";
 import { ActivityIndicator, Button, useTheme } from "react-native-paper";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useHeaderHeight } from "@react-navigation/elements";
 import dayjs from "dayjs";
 import { EmptyState } from "@/components/EmptyState";
 import { Text } from "@/components/Text";
@@ -19,19 +15,17 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, "diary_edit">;
 
-type SaveState = "idle" | "saving" | "saved";
-
 const AUTOSAVE_DELAY_MS = 600;
 
 export function DiaryEditTab({ route, navigation }: Props) {
   const theme = useTheme();
+  const headerHeight = useHeaderHeight();
   const entryId = route.params?.entryId;
 
   const [body, setBody] = useState("");
   const [isLoading, setIsLoading] = useState(Boolean(entryId));
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
-  const [saveState, setSaveState] = useState<SaveState>("idle");
 
   const todayKey = dayjs().format("YYYY-MM-DD");
   const todayLabel = dayjs().format("dddd, D MMMM YYYY");
@@ -42,7 +36,6 @@ export function DiaryEditTab({ route, navigation }: Props) {
   const isHydratedRef = useRef(!entryId);
   const isSavingRef = useRef(false);
   const queuedBodyRef = useRef<string | null>(null);
-  const isMountedRef = useRef(true);
 
   bodyRef.current = body;
 
@@ -55,7 +48,6 @@ export function DiaryEditTab({ route, navigation }: Props) {
     }
 
     isSavingRef.current = true;
-    if (isMountedRef.current) setSaveState("saving");
 
     let current = value;
     try {
@@ -73,12 +65,8 @@ export function DiaryEditTab({ route, navigation }: Props) {
         if (queued === null || queued === current) break;
         current = queued;
       }
-      if (isMountedRef.current) setSaveState("saved");
     } catch {
-      if (isMountedRef.current) {
-        setSaveState("idle");
-        toastService.show("Could not auto-save the diary note.");
-      }
+      toastService.show("Could not auto-save the diary note.");
     } finally {
       isSavingRef.current = false;
     }
@@ -93,13 +81,6 @@ export function DiaryEditTab({ route, navigation }: Props) {
 
     void persist(value);
   }, [persist]);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!isHydratedRef.current) return;
@@ -194,17 +175,11 @@ export function DiaryEditTab({ route, navigation }: Props) {
     );
   }
 
-  const statusText =
-    saveState === "saving"
-      ? "Saving…"
-      : saveState === "saved"
-        ? "Saved"
-        : "";
-
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
     >
       <View className="flex-1 px-4 pt-3 pb-4">
         <View
@@ -232,17 +207,11 @@ export function DiaryEditTab({ route, navigation }: Props) {
               paddingTop: 0,
               paddingBottom: 20,
               color: "#FAFAFA",
-              fontSize: 17,
-              lineHeight: 27,
+              fontSize: 15,
+              lineHeight: 23,
               fontFamily: "DMSans_400Regular",
             }}
           />
-        </View>
-
-        <View className="mt-2 min-h-[40px] pl-1 justify-center">
-          <Text variant="labelSmall" className="text-zinc-500">
-            {statusText}
-          </Text>
         </View>
       </View>
     </KeyboardAvoidingView>
