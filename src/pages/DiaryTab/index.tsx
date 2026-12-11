@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Button, IconButton, useTheme } from "react-native-paper";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -7,13 +7,11 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import dayjs from "dayjs";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
-import { Dialog } from "@/components/Dialog";
 import { Text } from "@/components/Text";
-import { toastService, type RootStackParamList } from "@/lib/core";
+import type { RootStackParamList } from "@/lib/core";
 import {
   formatDiaryDate,
   isDiaryEditable,
-  type DiaryEntry,
 } from "@/lib/services";
 import { useDiaryEntries } from "@/hooks";
 
@@ -25,8 +23,7 @@ export function DiaryTab() {
   const theme = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList, "diary">>();
-  const { entries, isLoading, refresh, remove } = useDiaryEntries();
-  const [pendingDelete, setPendingDelete] = useState<DiaryEntry | null>(null);
+  const { entries, isLoading, refresh } = useDiaryEntries();
 
   const todayKey = dayjs().format("YYYY-MM-DD");
   const todayEntry = entries.find((entry) => entry.date === todayKey);
@@ -42,19 +39,6 @@ export function DiaryTab() {
       navigation.navigate("diary_edit", { entryId: todayEntry.id });
     } else {
       navigation.navigate("diary_edit");
-    }
-  }
-
-  async function handleDelete() {
-    const entry = pendingDelete;
-    setPendingDelete(null);
-    if (!entry) return;
-
-    try {
-      await remove(entry.id);
-      toastService.show("Diary note deleted");
-    } catch {
-      toastService.show("Could not delete the diary note.");
     }
   }
 
@@ -153,59 +137,24 @@ export function DiaryTab() {
                     </Text>
                   </Pressable>
 
-                  <View className="flex-row items-center">
-                    <IconButton
-                      icon="printer"
-                      size={20}
-                      iconColor={theme.colors.primary}
-                      onPress={() =>
-                        navigation.navigate("diary_print", {
-                          entryId: entry.id,
-                        })
-                      }
-                      style={{ margin: 0 }}
-                      accessibilityLabel="Print note"
-                    />
-                    <IconButton
-                      icon="trash-can-outline"
-                      size={20}
-                      iconColor={theme.colors.onSurfaceVariant}
-                      onPress={() => setPendingDelete(entry)}
-                      style={{ margin: 0 }}
-                      accessibilityLabel="Delete note"
-                    />
-                  </View>
+                  <IconButton
+                    icon="printer"
+                    size={20}
+                    iconColor={theme.colors.primary}
+                    onPress={() =>
+                      navigation.navigate("diary_print", {
+                        entryId: entry.id,
+                      })
+                    }
+                    style={{ margin: 0 }}
+                    accessibilityLabel="Print note"
+                  />
                 </View>
               );
             })}
           </View>
         )}
       </SectionCard>
-
-      <Dialog
-        visible={pendingDelete !== null}
-        onDismiss={() => setPendingDelete(null)}
-        title="Delete this note?"
-        subtitle={
-          pendingDelete
-            ? `The note from ${formatDiaryDate(
-                pendingDelete.date,
-                "D MMM YYYY",
-              )} will be permanently removed from this device.`
-            : undefined
-        }
-        icon="delete-outline"
-        iconColor={theme.colors.error}
-        primaryAction={{
-          label: "Delete",
-          icon: "trash-can-outline",
-          onPress: handleDelete,
-        }}
-        secondaryAction={{
-          label: "Cancel",
-          onPress: () => setPendingDelete(null),
-        }}
-      />
     </ScrollView>
   );
 }

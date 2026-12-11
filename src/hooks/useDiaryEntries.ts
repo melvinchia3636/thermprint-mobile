@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  deleteDiaryEntry,
-  loadDiaryEntries,
-  type DiaryEntry,
-} from "@/lib/services";
+import { loadDiaryEntries, type DiaryEntry } from "@/lib/services";
 
 export function useDiaryEntries() {
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
@@ -19,14 +15,9 @@ export function useDiaryEntries() {
     }
   }, []);
 
-  const remove = useCallback(async (id: string) => {
-    const updated = await deleteDiaryEntry(id);
-    setEntries(updated);
-  }, []);
-
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  return { entries, isLoading, refresh, remove };
+  return { entries, isLoading, refresh };
 }
