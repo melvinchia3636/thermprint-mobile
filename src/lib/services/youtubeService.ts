@@ -47,6 +47,7 @@ export interface YouTubeMetadata {
 const INFO_PADDING = 10;
 const INFO_SIDE_PADDING = 6;
 const QR_SIZE = 76;
+const TEXT_QR_GAP = 10;
 const TITLE_FONT_SIZE = 16;
 const TITLE_LINE_HEIGHT = 20;
 const AUTHOR_FONT_SIZE = 13;
@@ -188,43 +189,81 @@ export function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
+/**
+ * Whether a code point renders as a full-width glyph (CJK, Hangul, emoji, …).
+ * These are roughly 1em wide, so treating them as 0.6em made lines overflow
+ * into the QR code.
+ */
+function isWideCodePoint(cp: number): boolean {
+  return (
+    (cp >= 0x1100 && cp <= 0x115f) || // Hangul Jamo
+    (cp >= 0x2e80 && cp <= 0xa4cf) || // CJK radicals, kana, Hanzi, Yi
+    (cp >= 0xac00 && cp <= 0xd7a3) || // Hangul syllables
+    (cp >= 0xf900 && cp <= 0xfaff) || // CJK compatibility ideographs
+    (cp >= 0xfe10 && cp <= 0xfe19) || // vertical forms
+    (cp >= 0xfe30 && cp <= 0xfe6f) || // CJK compatibility forms
+    (cp >= 0xff00 && cp <= 0xff60) || // fullwidth forms
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    (cp >= 0x1f000 && cp <= 0x1faff) || // emoji
+    (cp >= 0x20000 && cp <= 0x3fffd) // CJK extensions
+  );
+}
+
+/**
+ * Rough per-character advance widths, in em units, for DM Sans Bold and
+ * system fallback fonts. Deliberately slightly generous so measured lines
+ * stay clear of the QR code.
+ */
+function charWidthEm(char: string): number {
+  const cp = char.codePointAt(0) ?? 0;
+  if (isWideCodePoint(cp)) return 1;
+  if (char === " ") return 0.3;
+  if (/[.,:;'!|`]/.test(char)) return 0.35;
+  if (/[iljtfrI]/.test(char)) return 0.42;
+  if (/[mwMW]/.test(char)) return 0.98;
+  if (/[A-Z]/.test(char)) return 0.75;
+  if (/[0-9]/.test(char)) return 0.62;
+  if (/[a-z]/.test(char)) return 0.6;
+  return 0.6;
+}
+
+export function estimateTextWidth(text: string, fontSize: number): number {
+  let width = 0;
+  for (const char of text) width += charWidthEm(char) * fontSize;
+  return width;
+}
+
 export function wrapYouTubeTitle(
   title: string,
   maxWidth: number,
   fontSize: number = TITLE_FONT_SIZE,
 ): string[] {
-  const maxChars = Math.max(
-    1,
-    Math.floor(maxWidth / (fontSize * AVG_CHAR_WIDTH_RATIO)),
-  );
-  const words = title.trim().split(/\s+/).filter(Boolean);
+  // Break at any character (like CSS `word-break: break-all`) so lines fill
+  // the available width instead of leaving ragged gaps at word boundaries.
+  // Lines are measured with per-character widths, so a line never crosses
+  // into the QR code column.
+  const normalized = title.trim().replace(/\s+/g, " ");
+  if (normalized.length === 0) return ["YouTube Video"];
+
   const lines: string[] = [];
   let current = "";
 
-  const pushWord = (word: string) => {
-    let remaining = word;
-    while (remaining.length > maxChars) {
-      lines.push(remaining.slice(0, maxChars));
-      remaining = remaining.slice(maxChars);
-    }
-    return remaining;
-  };
-
-  if (words.length === 0) return ["YouTube Video"];
-
-  for (const word of words) {
-    if (current.length === 0) {
-      current = pushWord(word);
-    } else if (current.length + 1 + word.length <= maxChars) {
-      current += " " + word;
+  for (const char of normalized) {
+    if (char === " " && current.length === 0) continue;
+    const next = current + char;
+    if (
+      current.length > 0 &&
+      estimateTextWidth(next, fontSize) > maxWidth
+    ) {
+      lines.push(current.trimEnd());
+      current = char === " " ? "" : char;
     } else {
-      lines.push(current);
-      current = pushWord(word);
+      current = next;
     }
   }
 
-  if (current.length > 0) lines.push(current);
-  return lines;
+  if (current.trim().length > 0) lines.push(current.trimEnd());
+  return lines.length > 0 ? lines : ["YouTube Video"];
 }
 
 export function truncateLines(lines: string[], maxLines: number): string[] {
@@ -272,7 +311,7 @@ export function generateYouTubeSvg(
 
   const qrX = width - qrSize - INFO_SIDE_PADDING;
   const textX = INFO_SIDE_PADDING;
-  const textMaxWidth = qrX - textX;
+  const textMaxWidth = Math.max(0, qrX - textX - TEXT_QR_GAP);
 
   const titleLines = truncateLines(
     wrapYouTubeTitle(title, textMaxWidth),

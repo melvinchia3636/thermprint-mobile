@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   escapeXml,
+  estimateTextWidth,
   extractYouTubeVideoId,
   formatYouTubeDuration,
   generateYouTubeSvg,
@@ -54,7 +55,42 @@ describe("YouTube Formatting & SVG Composition", () => {
     );
     expect(lines.length).toBeGreaterThan(1);
     for (const line of lines) {
-      expect(line.length).toBeLessThanOrEqual(31);
+      expect(estimateTextWidth(line, 16)).toBeLessThanOrEqual(278);
+    }
+  });
+
+  it("should break titles at any character to fill each line", () => {
+    const word = "abcdefghij".repeat(10);
+    const lines = wrapYouTubeTitle(word, 278, 16);
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines) {
+      expect(estimateTextWidth(line, 16)).toBeLessThanOrEqual(278);
+      expect(line).toBe(line.trimEnd());
+      expect(line.length).toBeGreaterThan(0);
+    }
+    // Break-all wrapping must not drop or duplicate characters.
+    expect(lines.join("")).toBe(word);
+  });
+
+  it("should treat CJK characters as full-width so they stay clear of the QR code", () => {
+    const title = "这是一个非常长的中文视频标题用来测试自动换行效果";
+    const maxWidth = 286;
+    const lines = wrapYouTubeTitle(title, maxWidth, 16);
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines) {
+      expect(estimateTextWidth(line, 16)).toBeLessThanOrEqual(maxWidth);
+      expect(line.length).toBeGreaterThan(0);
+    }
+    expect(lines.join("")).toBe(title);
+    // 17 full-width chars fit in 286px at 16px per char.
+    expect(lines[0]).toHaveLength(17);
+  });
+
+  it("should break wide characters before they reach the QR code", () => {
+    const lines = wrapYouTubeTitle("WWWWWWWWWWWWWWWWWWWW", 286, 16);
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines) {
+      expect(estimateTextWidth(line, 16)).toBeLessThanOrEqual(286);
     }
   });
 
