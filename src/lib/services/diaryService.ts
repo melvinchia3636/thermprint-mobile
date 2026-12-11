@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import { estimateTextWidth } from "../core/textLayout";
+import { toSvgText } from "../core/svgText";
 import {
   sendPrintJob,
   type PrintSettingsOptions,
@@ -40,15 +41,6 @@ export interface DiaryPrintData {
   height: number;
   lines: string[];
   svgXml: string;
-}
-
-function escapeXmlText(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
 }
 
 export function formatDiaryDate(
@@ -159,14 +151,14 @@ export function generateDiaryNote({
     .map((line, index) => {
       if (line.length === 0) return "";
       const y = BODY_FIRST_BASELINE + index * BODY_LINE_HEIGHT;
-      return `<text x="${PADDING_X}" y="${y}" font-size="${BODY_FONT_SIZE}" font-family="${FONT_REGULAR}" fill="#000000">${escapeXmlText(line)}</text>`;
+      return `<text x="${PADDING_X}" y="${y}" font-size="${BODY_FONT_SIZE}" font-family="${FONT_REGULAR}" fill="#000000">${toSvgText(line)}</text>`;
     })
     .filter(Boolean)
     .join("\n  ");
 
   const svgXml = `<svg width="${DIARY_WIDTH}" height="${height}" viewBox="0 0 ${DIARY_WIDTH} ${height}" xmlns="http://www.w3.org/2000/svg">
   <rect width="${DIARY_WIDTH}" height="${height}" fill="#FFFFFF"/>
-  <text x="${DIARY_WIDTH / 2}" y="${DATE_BASELINE}" font-size="${DATE_FONT_SIZE}" font-weight="bold" font-family="${FONT_BOLD}" text-anchor="middle" fill="#000000">${escapeXmlText(dateLabel)}</text>
+  <text x="${DIARY_WIDTH / 2}" y="${DATE_BASELINE}" font-size="${DATE_FONT_SIZE}" font-weight="bold" font-family="${FONT_BOLD}" text-anchor="middle" fill="#000000">${toSvgText(dateLabel)}</text>
   <line x1="${PADDING_X}" y1="${RULE_Y}" x2="${DIARY_WIDTH - PADDING_X}" y2="${RULE_Y}" stroke="#000000" stroke-width="1.5"/>
   ${bodyXml}
 </svg>`;

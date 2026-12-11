@@ -1,7 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { estimateTextWidth } from "../../core/textLayout";
 import {
-  escapeXml,
   extractYouTubeVideoId,
   formatYouTubeDuration,
   generateYouTubeSvg,
@@ -100,10 +99,21 @@ describe("YouTube Formatting & SVG Composition", () => {
     expect(lines[2].endsWith("..")).toBe(true);
   });
 
-  it("should escape XML special characters", () => {
-    expect(escapeXml('Tom & Jerry <"test">')).toBe(
-      "Tom &amp; Jerry &lt;&quot;test&quot;&gt;",
-    );
+  it("keeps XML special characters literal in SVG text", () => {
+    const { svgXml } = generateYouTubeSvg({
+      width: 384,
+      thumbnailHeight: 216,
+      thumbnailDataUri: "data:image/jpeg;base64,AAAA",
+      title: "Tom & Jerry <\"test\">",
+      authorName: "It's a channel",
+      duration: "1:23",
+      url: "https://youtu.be/dQw4w9WgXcQ",
+    });
+
+    expect(svgXml).toContain(`<![CDATA[Tom & Jerry <"test">]]>`);
+    expect(svgXml).toContain(`<![CDATA[It's a channel]]>`);
+    expect(svgXml).not.toContain("&apos;");
+    expect(svgXml).not.toContain("&amp;");
   });
 
   it("should build an SVG with a duration badge, title and author", () => {
@@ -126,7 +136,7 @@ describe("YouTube Formatting & SVG Composition", () => {
 
     // Duration badge sits on the thumbnail with white text
     expect(svgXml).toMatch(/rx="4" fill="#000000"/);
-    expect(svgXml).toMatch(/fill="#FFFFFF">1:23</);
+    expect(svgXml).toMatch(/fill="#FFFFFF"><!\[CDATA\[1:23\]\]></);
 
     // QR modules start on the right-hand side of the info band, below the thumbnail
     const qrLeft = 384 - 76 - 6;

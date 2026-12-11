@@ -11,6 +11,7 @@ import {
 } from "../core/printerService";
 import { grayPixelsToJpegBase64 } from "./imageService";
 import { estimateTextWidth } from "../core/textLayout";
+import { toSvgText } from "../core/svgText";
 
 export const DEFAULT_YOUTUBE_SETTINGS: PrintSettingsOptions = {
   quality: 50,
@@ -181,15 +182,6 @@ export async function fetchThumbnailBytes(
   throw new Error("Failed to download YouTube thumbnail image.");
 }
 
-export function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
-
 export function wrapYouTubeTitle(
   title: string,
   maxWidth: number,
@@ -310,12 +302,12 @@ export function generateYouTubeSvg(
   const titleSvg = titleLines
     .map((line, i) => {
       const y = contentTop + TITLE_FONT_SIZE + i * TITLE_LINE_HEIGHT;
-      return `<text x="${textX}" y="${y}" font-family="${FONT_BOLD}" font-size="${TITLE_FONT_SIZE}" font-weight="bold" fill="#000000">${escapeXml(line)}</text>`;
+      return `<text x="${textX}" y="${y}" font-family="${FONT_BOLD}" font-size="${TITLE_FONT_SIZE}" font-weight="bold" fill="#000000">${toSvgText(line)}</text>`;
     })
     .join("\n  ");
 
   const authorSvg = authorName
-    ? `<text x="${textX}" y="${contentTop + titleBlockHeight + AUTHOR_FONT_SIZE}" font-family="${FONT_REGULAR}" font-size="${AUTHOR_FONT_SIZE}" fill="#000000">${escapeXml(authorName)}</text>`
+    ? `<text x="${textX}" y="${contentTop + titleBlockHeight + AUTHOR_FONT_SIZE}" font-family="${FONT_REGULAR}" font-size="${AUTHOR_FONT_SIZE}" fill="#000000">${toSvgText(authorName)}</text>`
     : "";
 
   let durationSvg = "";
@@ -328,7 +320,7 @@ export function generateYouTubeSvg(
     const textBaseline =
       badgeY + DURATION_BADGE_HEIGHT / 2 + DURATION_FONT_SIZE * 0.35;
     durationSvg = `<rect x="${badgeX}" y="${badgeY}" width="${badgeWidth}" height="${DURATION_BADGE_HEIGHT}" rx="4" fill="#000000" />
-  <text x="${badgeX + DURATION_BADGE_PADDING}" y="${textBaseline}" font-family="${FONT_BOLD}" font-size="${DURATION_FONT_SIZE}" font-weight="bold" fill="#FFFFFF">${escapeXml(duration)}</text>`;
+  <text x="${badgeX + DURATION_BADGE_PADDING}" y="${textBaseline}" font-family="${FONT_BOLD}" font-size="${DURATION_FONT_SIZE}" font-weight="bold" fill="#FFFFFF">${toSvgText(duration)}</text>`;
   }
 
   const svgXml = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">

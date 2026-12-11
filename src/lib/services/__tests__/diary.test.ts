@@ -35,14 +35,17 @@ describe("Diary note formatting", () => {
     expect(note.svgXml).toContain("Bought milk and fed the calves.");
   });
 
-  it("escapes XML characters in the date and body", () => {
+  it("keeps apostrophes and special characters literal in the SVG text", () => {
     const note = generateDiaryNote({
       date: "2026-12-11",
       body: `5 < 6 & "quoted" 'text'`,
     });
 
-    expect(note.svgXml).toContain("5 &lt; 6 &amp; &quot;quoted&quot; &apos;text&apos;");
-    expect(note.svgXml).not.toContain(`5 < 6`);
+    expect(note.svgXml).toContain(
+      `<![CDATA[5 < 6 & "quoted" 'text']]>`,
+    );
+    expect(note.svgXml).not.toContain("&apos;");
+    expect(note.svgXml).not.toContain("&amp;");
   });
 
   it("keeps blank lines between paragraphs", () => {
