@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
+import { estimateTextWidth } from "../../core/textLayout";
 import {
   escapeXml,
-  estimateTextWidth,
   extractYouTubeVideoId,
   formatYouTubeDuration,
   generateYouTubeSvg,

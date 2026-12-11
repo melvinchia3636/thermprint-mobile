@@ -1,5 +1,6 @@
 export * from "./calendarService";
 export * from "./youtubeService";
+export * from "./diaryService";
 export * from "./qrcodeService";
 export * from "./spineTagService";
 export * from "./imageService";
@@ -8,3 +9,4 @@ export * from "./nfcLink";
 export * from "./nfcService";
 export * from "../storage/imageConfigStorage";
 export * from "../storage/tabHardwareSettingsStorage";
+export * from "../storage/diaryStorage";

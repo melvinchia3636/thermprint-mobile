@@ -33,6 +33,12 @@ const MODES: {
     icon: "calendar-month",
   },
   {
+    id: "diary",
+    title: "Diary",
+    description: "Plain-text daily notes",
+    icon: "edit-note",
+  },
+  {
     id: "spine_tag",
     title: "Spine Tag",
     description: "Journal DataMatrix tags",
@@ -92,6 +98,7 @@ export function HomeScreen({
                 }
               />
             ))}
+            {row.length === 1 && <View className="flex-1" />}
           </View>
         ))}
       </View>

@@ -29,6 +29,9 @@ import { CalendarTab } from "./src/pages/CalendarTab";
 import { SpineTagTab } from "./src/pages/SpineTagTab";
 import { YouTubeTab } from "./src/pages/YouTubeTab";
 import { NfcTagTab } from "./src/pages/NfcTagTab";
+import { DiaryTab } from "./src/pages/DiaryTab";
+import { DiaryEditTab } from "./src/pages/DiaryEditTab";
+import { DiaryPrintTab } from "./src/pages/DiaryPrintTab";
 import { DeviceSelectorModal } from "./src/components/AppHeader/components/DeviceSelectorModal";
 import { PrintProgressProvider } from "./src/contexts";
 import { shareIntentService } from "./src/lib/services";
@@ -52,6 +55,9 @@ const MODE_TITLES: Record<string, { title: string; icon: MaterialIconName }> = {
   spine_tag: { title: "Journal Spine Tag", icon: "label" },
   youtube: { title: "YouTube Video", icon: "smart-display" },
   nfc_tag: { title: "NFC Tag", icon: "nfc" },
+  diary: { title: "Diary", icon: "edit-note" },
+  diary_edit: { title: "Diary Note", icon: "edit-note" },
+  diary_print: { title: "Print Note", icon: "print" },
 };
 
 const navigationTheme = {
@@ -180,6 +186,9 @@ export default function App() {
               <Stack.Screen name="spine_tag" component={SpineTagTab} />
               <Stack.Screen name="youtube" component={YouTubeTab} />
               <Stack.Screen name="nfc_tag" component={NfcTagTab} />
+              <Stack.Screen name="diary" component={DiaryTab} />
+              <Stack.Screen name="diary_edit" component={DiaryEditTab} />
+              <Stack.Screen name="diary_print" component={DiaryPrintTab} />
             </Stack.Navigator>
 
             <DeviceSelectorModal

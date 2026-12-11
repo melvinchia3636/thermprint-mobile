@@ -10,7 +10,14 @@ import { DEFAULT_CALENDAR_SETTINGS } from "../calendarService";
 import { DEFAULT_QRCODE_SETTINGS } from "../qrcodeService";
 
 describe("Tab Hardware Settings Persistence", () => {
-  const tabs: TabKey[] = ["image", "calendar", "qrcode", "spinetag", "youtube"];
+  const tabs: TabKey[] = [
+    "image",
+    "calendar",
+    "qrcode",
+    "spinetag",
+    "youtube",
+    "diary",
+  ];
 
   test("should load default hardware settings for each tab when empty", async () => {
     for (const tab of tabs) {
@@ -36,6 +43,7 @@ describe("Tab Hardware Settings Persistence", () => {
     await saveTabHardwareSettings("qrcode", { energy: 12000, quality: 53 });
     await saveTabHardwareSettings("spinetag", { energy: 9000, quality: 50 });
     await saveTabHardwareSettings("youtube", { energy: 11000, quality: 52 });
+    await saveTabHardwareSettings("diary", { energy: 7000, quality: 54 });
 
     // Verify each tab maintained its independent configuration
     const imageSettings = await loadTabHardwareSettings("image");
@@ -43,6 +51,7 @@ describe("Tab Hardware Settings Persistence", () => {
     const qrcodeSettings = await loadTabHardwareSettings("qrcode");
     const spinetagSettings = await loadTabHardwareSettings("spinetag");
     const youtubeSettings = await loadTabHardwareSettings("youtube");
+    const diarySettings = await loadTabHardwareSettings("diary");
 
     expect(imageSettings.energy).toBe(10000);
     expect(imageSettings.quality).toBe(51);
@@ -58,6 +67,9 @@ describe("Tab Hardware Settings Persistence", () => {
 
     expect(youtubeSettings.energy).toBe(11000);
     expect(youtubeSettings.quality).toBe(52);
+
+    expect(diarySettings.energy).toBe(7000);
+    expect(diarySettings.quality).toBe(54);
   });
 
   test("should merge with defaults when loading partial stored settings", async () => {

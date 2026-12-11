@@ -6,8 +6,15 @@ import { DEFAULT_CALENDAR_SETTINGS } from "../services/calendarService";
 import { DEFAULT_QRCODE_SETTINGS } from "../services/qrcodeService";
 import { DEFAULT_SPINE_TAG_SETTINGS } from "../services/spineTagService";
 import { DEFAULT_YOUTUBE_SETTINGS } from "../services/youtubeService";
+import { DEFAULT_DIARY_SETTINGS } from "../services/diaryService";
 
-export type TabKey = "image" | "calendar" | "qrcode" | "spinetag" | "youtube";
+export type TabKey =
+  | "image"
+  | "calendar"
+  | "qrcode"
+  | "spinetag"
+  | "youtube"
+  | "diary";
 
 const TAB_STORAGE_KEYS: Record<TabKey, string> = {
   image: "@thermprint/hardware_settings_image",
@@ -15,6 +22,7 @@ const TAB_STORAGE_KEYS: Record<TabKey, string> = {
   qrcode: "@thermprint/hardware_settings_qrcode",
   spinetag: "@thermprint/hardware_settings_spinetag",
   youtube: "@thermprint/hardware_settings_youtube",
+  diary: "@thermprint/hardware_settings_diary",
 };
 
 const TAB_DEFAULT_SETTINGS: Record<TabKey, PrintSettingsOptions> = {
@@ -23,6 +31,7 @@ const TAB_DEFAULT_SETTINGS: Record<TabKey, PrintSettingsOptions> = {
   qrcode: DEFAULT_QRCODE_SETTINGS,
   spinetag: DEFAULT_SPINE_TAG_SETTINGS,
   youtube: DEFAULT_YOUTUBE_SETTINGS,
+  diary: DEFAULT_DIARY_SETTINGS,
 };
 
 const memoryStorage = new Map<string, string>();

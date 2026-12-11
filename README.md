@@ -15,6 +15,7 @@ I created a web version of the thermal printer companion app [here](https://gith
 - **📲 Direct Share Integration**: Share images directly from Android Gallery, Photos, or web browsers into ThermPrint to immediately load and process them for printing.
 - **🏷️ Journal Spine Tags**: Generates clean vertical volume numbers, date spans, and high-density Data Matrix 2D barcodes for physical notebook and binder archiving.
 - **📅 Monthly Calendars**: Generates readable mini-calendar planners formatted for standard 384px thermal paper width.
+- **📝 Diary Notes**: Writes plain-text daily notes with a date header, saved locally on the device for reprinting.
 - **📺 YouTube Video Cards**: Generates video cards with titles, grayscaled thumbnails, and scannable QR code links.
 - **🔗 QR Code Generator**: Generates crisp, sharp QR codes with adjustable error correction levels, an optional centered logo, and an NFC badge for tags.
 - **📡 NFC Tag Writer**: Writes web links to NFC tags as standard NDEF URI records, with support checks, tag capacity validation, and an optional permanent write-lock.

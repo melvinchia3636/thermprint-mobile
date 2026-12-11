@@ -5,4 +5,5 @@ export * from "./printerService";
 export * from "./base64";
 export * from "./viewRasterizer";
 export * from "./types";
+export * from "./textLayout";
 export * from "./toastService";
