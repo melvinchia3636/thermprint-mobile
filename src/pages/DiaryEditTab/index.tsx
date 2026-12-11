@@ -20,26 +20,26 @@ export function DiaryEditTab({ route, navigation }: Props) {
   const theme = useTheme();
   const entryId = route.params?.entryId;
 
-  const [body, setBody] = useState("");
-  const [isLoading, setIsLoading] = useState(Boolean(entryId));
+  const [initialBody, setInitialBody] = useState<string | null>(
+    entryId ? null : "",
+  );
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
   const [availableHeight, setAvailableHeight] = useState<number | null>(null);
 
   const containerRef = useRef<View>(null);
   const keyboardScreenYRef = useRef<number | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const todayKey = dayjs().format("YYYY-MM-DD");
   const todayLabel = dayjs().format("dddd, D MMMM YYYY");
 
   const entryIdRef = useRef<string | null>(entryId ?? null);
-  const bodyRef = useRef(body);
+  const bodyRef = useRef("");
   const lastSavedBodyRef = useRef("");
   const isHydratedRef = useRef(!entryId);
   const isSavingRef = useRef(false);
   const queuedBodyRef = useRef<string | null>(null);
-
-  bodyRef.current = body;
 
   const persist = useCallback(async (value: string) => {
     if (!entryIdRef.current && value.trim().length === 0) return;
@@ -54,12 +54,12 @@ export function DiaryEditTab({ route, navigation }: Props) {
     let current = value;
     try {
       while (true) {
-        const result = await saveDiaryEntry({
+        const saved = await saveDiaryEntry({
           id: entryIdRef.current ?? undefined,
           date: dayjs().format("YYYY-MM-DD"),
           body: current,
         });
-        entryIdRef.current = result.entry.id;
+        entryIdRef.current = saved.id;
         lastSavedBodyRef.current = current;
 
         const queued = queuedBodyRef.current;
@@ -74,7 +74,15 @@ export function DiaryEditTab({ route, navigation }: Props) {
     }
   }, []);
 
+  const clearSaveTimer = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+  }, []);
+
   const flush = useCallback(() => {
+    clearSaveTimer();
     if (!isHydratedRef.current) return;
 
     const value = bodyRef.current;
@@ -82,7 +90,22 @@ export function DiaryEditTab({ route, navigation }: Props) {
     if (!entryIdRef.current && value.trim().length === 0) return;
 
     void persist(value);
-  }, [persist]);
+  }, [clearSaveTimer, persist]);
+
+  const handleChangeText = useCallback(
+    (text: string) => {
+      bodyRef.current = text;
+      clearSaveTimer();
+
+      if (!entryIdRef.current && text.length === 0) return;
+
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        void persist(text);
+      }, AUTOSAVE_DELAY_MS);
+    },
+    [clearSaveTimer, persist],
+  );
 
   const updateAvailableHeight = useCallback((screenY: number | null) => {
     if (screenY === null) {
@@ -124,25 +147,11 @@ export function DiaryEditTab({ route, navigation }: Props) {
   }, [updateAvailableHeight]);
 
   useEffect(() => {
-    if (!isHydratedRef.current) return;
-    if (body === lastSavedBodyRef.current) return;
-    if (!entryIdRef.current && body.trim().length === 0) return;
-
-    const timer = setTimeout(() => {
-      void persist(body);
-    }, AUTOSAVE_DELAY_MS);
-
-    return () => clearTimeout(timer);
-  }, [body, persist]);
-
-  useEffect(() => {
     const unsubscribe = navigation.addListener("beforeRemove", flush);
     return unsubscribe;
   }, [navigation, flush]);
 
-  useEffect(() => {
-    return () => flush();
-  }, [flush]);
+  useEffect(() => () => flush(), [flush]);
 
   useEffect(() => {
     if (!entryId) return;
@@ -159,21 +168,22 @@ export function DiaryEditTab({ route, navigation }: Props) {
           setIsReadOnly(true);
           return;
         }
+
+        bodyRef.current = entry.body;
         lastSavedBodyRef.current = entry.body;
         isHydratedRef.current = true;
-        setBody(entry.body);
+        setInitialBody(entry.body);
       })
       .catch(() => {
         if (!cancelled) setIsNotFound(true);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
   }, [entryId]);
+
+  const isLoading = initialBody === null && !isReadOnly && !isNotFound;
 
   if (isLoading) {
     return (
@@ -222,9 +232,7 @@ export function DiaryEditTab({ route, navigation }: Props) {
     <View
       ref={containerRef}
       onLayout={handleContainerLayout}
-      className={
-        isKeyboardOpen ? "px-4 pt-3" : "flex-1 px-4 pt-3 pb-4"
-      }
+      className={isKeyboardOpen ? "px-4 pt-3" : "flex-1 px-4 pt-3 pb-4"}
       style={isKeyboardOpen ? { height: availableHeight } : undefined}
     >
       <View
@@ -240,8 +248,8 @@ export function DiaryEditTab({ route, navigation }: Props) {
         </Text>
         <TextInput
           multiline
-          value={body}
-          onChangeText={setBody}
+          defaultValue={initialBody ?? ""}
+          onChangeText={handleChangeText}
           placeholder="Start writing…"
           placeholderTextColor="#71717A"
           autoFocus={!entryId}

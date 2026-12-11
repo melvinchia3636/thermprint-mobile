@@ -15,8 +15,19 @@ export interface SaveDiaryEntryInput {
   body: string;
 }
 
-const STORAGE_KEY = "@thermprint/diary_entries";
+interface DiaryEntryMeta {
+  id: string;
+  date: string;
+  updatedAt: number;
+}
+
+const LEGACY_STORAGE_KEY = "@thermprint/diary_entries";
+const INDEX_STORAGE_KEY = "@thermprint/diary_index";
+const ENTRY_KEY_PREFIX = "@thermprint/diary_entry:";
+
 const memoryStorage = new Map<string, string>();
+
+const entryKey = (id: string) => `${ENTRY_KEY_PREFIX}${id}`;
 
 async function getStoredItem(key: string): Promise<string | null> {
   try {
@@ -46,12 +57,6 @@ function createEntryId(now: number): string {
   return `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function sortEntries(entries: DiaryEntry[]): DiaryEntry[] {
-  return [...entries].sort(
-    (a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt,
-  );
-}
-
 function isDiaryEntry(value: unknown): value is DiaryEntry {
   if (!value || typeof value !== "object") return false;
   const entry = value as Partial<DiaryEntry>;
@@ -62,19 +67,121 @@ function isDiaryEntry(value: unknown): value is DiaryEntry {
   );
 }
 
-export async function loadDiaryEntries(): Promise<DiaryEntry[]> {  try {
-    const raw = await getStoredItem(STORAGE_KEY);
-    if (!raw) return [];
+function isDiaryEntryMeta(value: unknown): value is DiaryEntryMeta {
+  if (!value || typeof value !== "object") return false;
+  const meta = value as Partial<DiaryEntryMeta>;
+  return typeof meta.id === "string" && typeof meta.date === "string";
+}
 
+function normalizeEntry(value: unknown): DiaryEntry | null {
+  if (!isDiaryEntry(value)) return null;
+  return {
+    ...value,
+    createdAt: Number(value.createdAt) || 0,
+    updatedAt: Number(value.updatedAt) || 0,
+  };
+}
+
+function sortMetas(metas: DiaryEntryMeta[]): DiaryEntryMeta[] {
+  return [...metas].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt,
+  );
+}
+
+function sortEntries(entries: DiaryEntry[]): DiaryEntry[] {
+  return [...entries].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt,
+  );
+}
+
+function toMeta(entry: DiaryEntry): DiaryEntryMeta {
+  return {
+    id: entry.id,
+    date: entry.date,
+    updatedAt: entry.updatedAt,
+  };
+}
+
+async function readEntry(id: string): Promise<DiaryEntry | null> {
+  const raw = await getStoredItem(entryKey(id));
+  if (!raw) return null;
+
+  try {
+    return normalizeEntry(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+async function writeEntry(entry: DiaryEntry): Promise<void> {
+  await setStoredItem(entryKey(entry.id), JSON.stringify(entry));
+}
+
+async function readIndex(): Promise<DiaryEntryMeta[] | null> {
+  const raw = await getStoredItem(INDEX_STORAGE_KEY);
+  if (raw === null) return null;
+
+  try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isDiaryEntryMeta).map((meta) => ({
+      id: meta.id,
+      date: meta.date,
+      updatedAt: Number(meta.updatedAt) || 0,
+    }));
+  } catch {
+    return [];
+  }
+}
 
+/**
+ * Migrates the old single-key array (all entries in one JSON blob) to one
+ * storage key per entry plus a small metadata index.
+ */
+async function migrateLegacyEntries(): Promise<DiaryEntryMeta[]> {
+  const legacyRaw = await getStoredItem(LEGACY_STORAGE_KEY);
+  if (!legacyRaw) {
+    // Another caller may have finished migrating while we were reading.
+    const rechecked = await readIndex();
+    if (rechecked !== null) return rechecked;
+    await setStoredItem(INDEX_STORAGE_KEY, "[]");
+    return [];
+  }
+
+  let legacyEntries: DiaryEntry[] = [];
+  try {
+    const parsed = JSON.parse(legacyRaw);
+    if (Array.isArray(parsed)) {
+      legacyEntries = parsed
+        .map(normalizeEntry)
+        .filter((entry): entry is DiaryEntry => entry !== null);
+    }
+  } catch {
+    // Ignore corrupt legacy data.
+  }
+
+  await Promise.all(legacyEntries.map(writeEntry));
+
+  const metas = sortMetas(legacyEntries.map(toMeta));
+  await setStoredItem(INDEX_STORAGE_KEY, JSON.stringify(metas));
+  await removeStoredItem(LEGACY_STORAGE_KEY);
+  return metas;
+}
+
+async function ensureIndex(): Promise<DiaryEntryMeta[]> {
+  const existing = await readIndex();
+  if (existing !== null) return existing;
+  return migrateLegacyEntries();
+}
+
+export async function loadDiaryEntries(): Promise<DiaryEntry[]> {
+  try {
+    const index = await ensureIndex();
+    const entries = await Promise.all(
+      index.map((meta) => readEntry(meta.id)),
+    );
     return sortEntries(
-      parsed.filter(isDiaryEntry).map((entry) => ({
-        ...entry,
-        createdAt: Number(entry.createdAt) || 0,
-        updatedAt: Number(entry.updatedAt) || 0,
-      })),
+      entries.filter((entry): entry is DiaryEntry => entry !== null),
     );
   } catch {
     return [];
@@ -82,52 +189,70 @@ export async function loadDiaryEntries(): Promise<DiaryEntry[]> {  try {
 }
 
 export async function loadDiaryEntry(id: string): Promise<DiaryEntry | null> {
-  const entries = await loadDiaryEntries();
-  return entries.find((entry) => entry.id === id) ?? null;
+  try {
+    const direct = await readEntry(id);
+    if (direct) return direct;
+
+    // The entry may still live in the legacy blob before migration.
+    await ensureIndex();
+    return readEntry(id);
+  } catch {
+    return null;
+  }
 }
 
 export async function saveDiaryEntry(
   input: SaveDiaryEntryInput,
-): Promise<{ entry: DiaryEntry; entries: DiaryEntry[] }> {
-  const entries = await loadDiaryEntries();
+): Promise<DiaryEntry> {
   const now = Date.now();
-  const existingIndex = input.id
-    ? entries.findIndex((entry) => entry.id === input.id)
-    : -1;
+  const index = await ensureIndex();
+  const existing = input.id ? await readEntry(input.id) : null;
 
-  let entry: DiaryEntry;
-  if (existingIndex >= 0) {
-    entry = {
-      ...entries[existingIndex],
-      date: input.date,
-      body: input.body,
-      updatedAt: now,
-    };
-    entries[existingIndex] = entry;
-  } else {
-    entry = {
-      id: createEntryId(now),
-      date: input.date,
-      body: input.body,
-      createdAt: now,
-      updatedAt: now,
-    };
-    entries.push(entry);
-  }
+  const entry: DiaryEntry = existing
+    ? {
+        ...existing,
+        date: input.date,
+        body: input.body,
+        updatedAt: now,
+      }
+    : {
+        id: createEntryId(now),
+        date: input.date,
+        body: input.body,
+        createdAt: now,
+        updatedAt: now,
+      };
 
-  const sorted = sortEntries(entries);
-  await setStoredItem(STORAGE_KEY, JSON.stringify(sorted));
-  return { entry, entries: sorted };
+  await writeEntry(entry);
+
+  const metas = sortMetas([
+    ...index.filter((meta) => meta.id !== entry.id),
+    toMeta(entry),
+  ]);
+  await setStoredItem(INDEX_STORAGE_KEY, JSON.stringify(metas));
+
+  return entry;
 }
 
 export async function deleteDiaryEntry(id: string): Promise<DiaryEntry[]> {
-  const entries = (await loadDiaryEntries()).filter(
-    (entry) => entry.id !== id,
+  const index = await ensureIndex();
+  const metas = index.filter((meta) => meta.id !== id);
+
+  await removeStoredItem(entryKey(id));
+  await setStoredItem(INDEX_STORAGE_KEY, JSON.stringify(metas));
+
+  const entries = await Promise.all(metas.map((meta) => readEntry(meta.id)));
+  return sortEntries(
+    entries.filter((entry): entry is DiaryEntry => entry !== null),
   );
-  await setStoredItem(STORAGE_KEY, JSON.stringify(entries));
-  return entries;
 }
 
 export async function resetDiaryEntries(): Promise<void> {
-  await removeStoredItem(STORAGE_KEY);
+  const index = await readIndex();
+  if (index) {
+    await Promise.all(index.map((meta) => removeStoredItem(entryKey(meta.id))));
+  }
+
+  await removeStoredItem(INDEX_STORAGE_KEY);
+  await removeStoredItem(LEGACY_STORAGE_KEY);
 }

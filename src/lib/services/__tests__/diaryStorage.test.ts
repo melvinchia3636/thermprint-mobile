@@ -17,14 +17,14 @@ describe("Diary note persistence", () => {
   });
 
   it("saves a new entry and reloads it", async () => {
-    const { entry, entries } = await saveDiaryEntry({
+    const entry = await saveDiaryEntry({
       date: "2026-12-11",
       body: "First note",
     });
 
     expect(entry.id).toBeTruthy();
     expect(entry.body).toBe("First note");
-    expect(entries).toHaveLength(1);
+    expect(await loadDiaryEntries()).toHaveLength(1);
 
     const loaded = await loadDiaryEntries();
     expect(loaded).toHaveLength(1);
@@ -34,7 +34,7 @@ describe("Diary note persistence", () => {
   });
 
   it("loads a single entry by id", async () => {
-    const { entry } = await saveDiaryEntry({
+    const entry = await saveDiaryEntry({
       date: "2026-12-11",
       body: "Find me",
     });
@@ -44,7 +44,7 @@ describe("Diary note persistence", () => {
   });
 
   it("updates an existing entry instead of creating a new one", async () => {
-    const { entry } = await saveDiaryEntry({
+    const entry = await saveDiaryEntry({
       date: "2026-12-11",
       body: "Draft",
     });
@@ -55,11 +55,13 @@ describe("Diary note persistence", () => {
       body: "Final",
     });
 
-    expect(updated.entry.id).toBe(entry.id);
-    expect(updated.entry.createdAt).toBe(entry.createdAt);
-    expect(updated.entry.body).toBe("Final");
-    expect(updated.entries).toHaveLength(1);
-    expect(updated.entries[0].date).toBe("2026-12-12");
+    expect(updated.id).toBe(entry.id);
+    expect(updated.createdAt).toBe(entry.createdAt);
+    expect(updated.body).toBe("Final");
+
+    const loaded = await loadDiaryEntries();
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].date).toBe("2026-12-12");
   });
 
   it("sorts entries by date, newest first", async () => {
@@ -76,7 +78,7 @@ describe("Diary note persistence", () => {
   });
 
   it("deletes an entry", async () => {
-    const { entry } = await saveDiaryEntry({
+    const entry = await saveDiaryEntry({
       date: "2026-12-11",
       body: "Delete me",
     });
