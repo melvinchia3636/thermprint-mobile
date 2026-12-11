@@ -204,7 +204,7 @@ export function DiaryEditTab({ route, navigation }: Props) {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View className="flex-1 px-4 pt-3 pb-4">
         <View
