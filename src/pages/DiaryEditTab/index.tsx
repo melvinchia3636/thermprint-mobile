@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, TextInput, View } from "react-native";
+import { Keyboard, TextInput, View } from "react-native";
 import { ActivityIndicator, Button, useTheme } from "react-native-paper";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useHeaderHeight } from "@react-navigation/elements";
 import dayjs from "dayjs";
 import { EmptyState } from "@/components/EmptyState";
 import { Text } from "@/components/Text";
@@ -19,13 +18,16 @@ const AUTOSAVE_DELAY_MS = 600;
 
 export function DiaryEditTab({ route, navigation }: Props) {
   const theme = useTheme();
-  const headerHeight = useHeaderHeight();
   const entryId = route.params?.entryId;
 
   const [body, setBody] = useState("");
   const [isLoading, setIsLoading] = useState(Boolean(entryId));
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
+  const [availableHeight, setAvailableHeight] = useState<number | null>(null);
+
+  const containerRef = useRef<View>(null);
+  const keyboardScreenYRef = useRef<number | null>(null);
 
   const todayKey = dayjs().format("YYYY-MM-DD");
   const todayLabel = dayjs().format("dddd, D MMMM YYYY");
@@ -81,6 +83,45 @@ export function DiaryEditTab({ route, navigation }: Props) {
 
     void persist(value);
   }, [persist]);
+
+  const updateAvailableHeight = useCallback((screenY: number | null) => {
+    if (screenY === null) {
+      setAvailableHeight(null);
+      return;
+    }
+
+    containerRef.current?.measureInWindow((_x, y) => {
+      if (keyboardScreenYRef.current !== screenY) return;
+      const height = screenY - y;
+      setAvailableHeight(height > 0 ? height : null);
+    });
+  }, []);
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener(
+      "keyboardDidShow",
+      (event) => {
+        const { screenY } = event.endCoordinates;
+        keyboardScreenYRef.current = screenY;
+        updateAvailableHeight(screenY);
+      },
+    );
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardScreenYRef.current = null;
+      setAvailableHeight(null);
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [updateAvailableHeight]);
+
+  const handleContainerLayout = useCallback(() => {
+    if (keyboardScreenYRef.current !== null) {
+      updateAvailableHeight(keyboardScreenYRef.current);
+    }
+  }, [updateAvailableHeight]);
 
   useEffect(() => {
     if (!isHydratedRef.current) return;
@@ -175,45 +216,48 @@ export function DiaryEditTab({ route, navigation }: Props) {
     );
   }
 
+  const isKeyboardOpen = availableHeight !== null;
+
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior="padding"
-      keyboardVerticalOffset={headerHeight}
+    <View
+      ref={containerRef}
+      onLayout={handleContainerLayout}
+      className={
+        isKeyboardOpen ? "px-4 pt-3" : "flex-1 px-4 pt-3 pb-4"
+      }
+      style={isKeyboardOpen ? { height: availableHeight } : undefined}
     >
-      <View className="flex-1 px-4 pt-3 pb-4">
-        <View
-          className="flex-1 rounded-2xl overflow-hidden"
-          style={{ backgroundColor: theme.colors.surface }}
+      <View
+        className="flex-1 rounded-2xl overflow-hidden"
+        style={{ backgroundColor: theme.colors.surface }}
+      >
+        <Text
+          variant="labelSmall"
+          weight="bold"
+          className="text-zinc-500 px-5 pt-5 pb-3 tracking-widest"
         >
-          <Text
-            variant="labelSmall"
-            weight="bold"
-            className="text-zinc-500 px-5 pt-5 pb-3 tracking-widest"
-          >
-            {todayLabel.toUpperCase()}
-          </Text>
-          <TextInput
-            multiline
-            value={body}
-            onChangeText={setBody}
-            placeholder="Start writing…"
-            placeholderTextColor="#71717A"
-            autoFocus={!entryId}
-            textAlignVertical="top"
-            style={{
-              flex: 1,
-              paddingHorizontal: 20,
-              paddingTop: 0,
-              paddingBottom: 20,
-              color: "#FAFAFA",
-              fontSize: 15,
-              lineHeight: 23,
-              fontFamily: "DMSans_400Regular",
-            }}
-          />
-        </View>
+          {todayLabel.toUpperCase()}
+        </Text>
+        <TextInput
+          multiline
+          value={body}
+          onChangeText={setBody}
+          placeholder="Start writing…"
+          placeholderTextColor="#71717A"
+          autoFocus={!entryId}
+          textAlignVertical="top"
+          style={{
+            flex: 1,
+            paddingHorizontal: 20,
+            paddingTop: 0,
+            paddingBottom: 20,
+            color: "#FAFAFA",
+            fontSize: 15,
+            lineHeight: 23,
+            fontFamily: "DMSans_400Regular",
+          }}
+        />
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
