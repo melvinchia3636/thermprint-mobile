@@ -4,6 +4,7 @@ import {
   DIARY_WIDTH,
   formatDiaryDate,
   generateDiaryNote,
+  isDiaryEditable,
   wrapDiaryText,
   diaryService,
 } from "../diaryService";
@@ -13,6 +14,12 @@ describe("Diary note formatting", () => {
   it("formats the date header", () => {
     expect(formatDiaryDate("2026-12-11")).toBe("11 December 2026");
     expect(formatDiaryDate("not-a-date")).toBe("not-a-date");
+  });
+
+  it("only allows editing on the day the note was written", () => {
+    expect(isDiaryEditable("2026-12-11", "2026-12-11")).toBe(true);
+    expect(isDiaryEditable("2026-12-10", "2026-12-11")).toBe(false);
+    expect(isDiaryEditable("2026-12-12", "2026-12-11")).toBe(false);
   });
 
   it("renders a date header and the note body", () => {

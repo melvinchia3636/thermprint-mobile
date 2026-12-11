@@ -59,6 +59,14 @@ export function formatDiaryDate(
   return parsed.isValid() ? parsed.format(format) : date;
 }
 
+/** Diary entries can only be edited on the day they were written. */
+export function isDiaryEditable(
+  date: string,
+  today: string = dayjs().format("YYYY-MM-DD"),
+): boolean {
+  return date === today;
+}
+
 function breakLongWord(
   word: string,
   maxWidth: number,
