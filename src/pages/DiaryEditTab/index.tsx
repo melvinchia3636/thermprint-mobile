@@ -5,20 +5,13 @@ import {
   TextInput,
   View,
 } from "react-native";
-import {
-  ActivityIndicator,
-  Button,
-  IconButton,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, Button, useTheme } from "react-native-paper";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import dayjs from "dayjs";
-import { Dialog } from "@/components/Dialog";
 import { EmptyState } from "@/components/EmptyState";
 import { Text } from "@/components/Text";
 import { toastService, type RootStackParamList } from "@/lib/core";
 import {
-  deleteDiaryEntry,
   isDiaryEditable,
   loadDiaryEntry,
   saveDiaryEntry,
@@ -38,7 +31,6 @@ export function DiaryEditTab({ route, navigation }: Props) {
   const [isLoading, setIsLoading] = useState(Boolean(entryId));
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
 
   const todayKey = dayjs().format("YYYY-MM-DD");
@@ -49,14 +41,12 @@ export function DiaryEditTab({ route, navigation }: Props) {
   const lastSavedBodyRef = useRef("");
   const isHydratedRef = useRef(!entryId);
   const isSavingRef = useRef(false);
-  const isDeletingRef = useRef(false);
   const queuedBodyRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
 
   bodyRef.current = body;
 
   const persist = useCallback(async (value: string) => {
-    if (isDeletingRef.current) return;
     if (!entryIdRef.current && value.trim().length === 0) return;
 
     if (isSavingRef.current) {
@@ -95,7 +85,7 @@ export function DiaryEditTab({ route, navigation }: Props) {
   }, []);
 
   const flush = useCallback(() => {
-    if (isDeletingRef.current || !isHydratedRef.current) return;
+    if (!isHydratedRef.current) return;
 
     const value = bodyRef.current;
     if (value === lastSavedBodyRef.current) return;
@@ -162,21 +152,6 @@ export function DiaryEditTab({ route, navigation }: Props) {
       cancelled = true;
     };
   }, [entryId]);
-
-  async function handleDelete() {
-    if (!entryIdRef.current) return;
-
-    isDeletingRef.current = true;
-    setIsDeleteDialogOpen(false);
-    try {
-      await deleteDiaryEntry(entryIdRef.current);
-      toastService.show("Diary note deleted");
-      navigation.goBack();
-    } catch {
-      isDeletingRef.current = false;
-      toastService.show("Could not delete the diary note.");
-    }
-  }
 
   if (isLoading) {
     return (
@@ -264,40 +239,12 @@ export function DiaryEditTab({ route, navigation }: Props) {
           />
         </View>
 
-        <View className="flex-row items-center justify-between mt-2 min-h-[40px] pl-1">
+        <View className="mt-2 min-h-[40px] pl-1 justify-center">
           <Text variant="labelSmall" className="text-zinc-500">
             {statusText}
           </Text>
-          {entryIdRef.current ? (
-            <IconButton
-              icon="trash-can-outline"
-              size={22}
-              iconColor={theme.colors.error}
-              onPress={() => setIsDeleteDialogOpen(true)}
-              style={{ margin: 0 }}
-              accessibilityLabel="Delete note"
-            />
-          ) : null}
         </View>
       </View>
-
-      <Dialog
-        visible={isDeleteDialogOpen}
-        onDismiss={() => setIsDeleteDialogOpen(false)}
-        title="Delete this note?"
-        subtitle="This will permanently remove today's saved note from this device."
-        icon="delete-outline"
-        iconColor={theme.colors.error}
-        primaryAction={{
-          label: "Delete",
-          icon: "trash-can-outline",
-          onPress: handleDelete,
-        }}
-        secondaryAction={{
-          label: "Cancel",
-          onPress: () => setIsDeleteDialogOpen(false),
-        }}
-      />
     </KeyboardAvoidingView>
   );
 }
